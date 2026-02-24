@@ -1,0 +1,108 @@
+---
+# Teardown playbook — cleanly removes everything deployed by init.yml.
+# Usage: ansible-playbook teardown.yml -K
+- hosts: localhost
+  connection: local
+  vars_prompt:
+    - name: domainName
+      prompt: "Enter the domain name to tear down (f.e. app.local)"
+      private: no
+      default: app.local
+    - name: projectName
+      prompt: "Enter the project name (f.e. test)"
+      private: no
+      default: test
+    - name: containerName
+      prompt: "Enter the container name (f.e. web-test)"
+      private: no
+      default: web-test
+  tasks:
+    # ── Nginx ───────────────────────────────────────────────
+    - name: Remove nginx site-enabled symlink
+      file:
+        path: /etc/nginx/sites-enabled/{{ domainName }}.conf
+        state: absent
+      become: yes
+      tags: [nginx]
+
+    - name: Remove nginx site-available config
+      file:
+        path: /etc/nginx/sites-available/{{ domainName }}.conf
+        state: absent
+      become: yes
+      tags: [nginx]
+
+    - name: Reload nginx after removing config
+      command: /etc/init.d/nginx reload
+      become: yes
+      ignore_errors: yes
+      tags: [nginx]
+
+    # ── Docker ──────────────────────────────────────────────
+    - name: Stop and remove the container
+      community.docker.docker_container:
+        name: "{{ containerName }}"
+        state: absent
+      tags: [docker]
+
+    - name: Remove docker-compose file
+      file:
+        path: "{{ playbook_dir }}/docker-compose-{{ containerName }}.yml"
+        state: absent
+      tags: [docker]
+
+    - name: Remove docker network created by compose
+      community.docker.docker_network:
+        name: "{{ projectName }}_default"
+        state: absent
+      ignore_errors: yes
+      tags: [docker]
+
+    # ── SSL certificates ────────────────────────────────────
+    - name: Remove live certificate symlinks
+      file:
+        path: /etc/ssl/live/{{ domainName }}
+        state: absent
+      become: yes
+      tags: [ssl]
+
+    - name: Remove trusted CA copy
+      file:
+        path: /usr/share/ca-certificates/{{ domainName }}.last.crt
+        state: absent
+      become: yes
+      tags: [ssl]
+
+    - name: Reconfigure CA certificates after removal
+      command: dpkg-reconfigure ca-certificates
+      become: yes
+      ignore_errors: yes
+      tags: [ssl]
+
+    # ── /etc/hosts ──────────────────────────────────────────
+    - name: Remove domain from /etc/hosts
+      lineinfile:
+        path: /etc/hosts
+        state: absent
+        line: "127.0.0.1 {{ domainName }}"
+      become: yes
+
+    # ── Cleanup leftovers ───────────────────────────────────
+    - name: Remove cloned app directory (if present)
+      file:
+        path: "{{ playbook_dir }}/linux_tweet_app"
+        state: absent
+
+    - name: Remove domain access log
+      file:
+        path: /var/log/nginx/{{ domainName }}.access.log
+        state: absent
+      become: yes
+      tags: [nginx]
+
+    - name: Remove domain error log
+      file:
+        path: /var/log/nginx/{{ domainName }}.error.log
+        state: absent
+      become: yes
+      tags: [nginx]

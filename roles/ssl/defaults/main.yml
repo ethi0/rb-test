@@ -1,0 +1,4 @@
+---
+ssl_key_bits: 4096
+ssl_cert_days: 365
+ssl_dhparam_bits: 2048

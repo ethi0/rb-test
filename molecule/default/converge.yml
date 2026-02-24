@@ -1,0 +1,22 @@
+---
+# Molecule converge playbook — runs the ssl role in isolation
+# (docker and nginx roles require a running Docker daemon inside the
+# container, so we test the most self-contained role first).
+- name: Converge
+  hosts: all
+  vars:
+    domainName: app.local
+    projectName: test
+    containerName: web-test
+  pre_tasks:
+    - name: Install openssl (needed by ssl role)
+      apt:
+        name: openssl
+        state: present
+        update_cache: yes
+    - name: Ensure nginx conf directory exists (for dhparam)
+      file:
+        path: /etc/nginx
+        state: directory
+  roles:
+    - role: ssl

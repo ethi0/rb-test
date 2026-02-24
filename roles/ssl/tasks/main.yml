@@ -1,0 +1,86 @@
+---
+- name: Generate dateTime of certificate issue
+  command: date +'%y.%m.%d.%H_%M_%S'
+  register: dateTime
+  changed_when: false
+  tags: [ssl]
+
+- name: Set facts about certificates
+  set_fact:
+    self_signed_certs:
+      - key: /etc/ssl/private/{{ domainName }}/{{ dateTime.stdout }}/server.key
+        cert: /etc/ssl/certs/{{ domainName }}/{{ dateTime.stdout }}/server.crt
+  tags: [ssl]
+
+- name: Ensure the private key directory exists
+  file:
+    path: /etc/ssl/private/{{ domainName }}/{{ dateTime.stdout }}
+    state: directory
+    mode: "0700"
+  become: yes
+  tags: [ssl]
+
+- name: Ensure the certificate directory exists
+  file:
+    path: /etc/ssl/certs/{{ domainName }}/{{ dateTime.stdout }}
+    state: directory
+    mode: "0755"
+  become: yes
+  tags: [ssl]
+
+- name: Generate self-signed certificate
+  command: >
+    openssl req -x509 -nodes -subj '/CN={{ domainName }}' -days {{ ssl_cert_days }}
+    -newkey rsa:{{ ssl_key_bits }} -sha256 -keyout {{ item.key }} -out {{ item.cert }}
+  become: yes
+  with_items: "{{ self_signed_certs }}"
+  tags: [ssl]
+
+- name: Ensure live certificates directory exists
+  file:
+    path: /etc/ssl/live/{{ domainName }}
+    state: directory
+    mode: "0755"
+  become: yes
+  tags: [ssl]
+
+- name: Create symlink for private key
+  file:
+    src: "{{ item.key }}"
+    state: link
+    dest: /etc/ssl/live/{{ domainName }}/server.key
+    force: yes
+  with_items: "{{ self_signed_certs }}"
+  become: yes
+  tags: [ssl]
+
+- name: Create symlink for certificate
+  file:
+    src: "{{ item.cert }}"
+    state: link
+    dest: /etc/ssl/live/{{ domainName }}/server.crt
+    force: yes
+  with_items: "{{ self_signed_certs }}"
+  become: yes
+  tags: [ssl]
+
+- name: Generate Diffie-Hellman parameters ({{ ssl_dhparam_bits }} bit)
+  command: openssl dhparam -out /etc/nginx/dhparam.pem {{ ssl_dhparam_bits }}
+  args:
+    creates: /etc/nginx/dhparam.pem
+  become: yes
+  tags: [ssl]
+
+- name: Trust self-signed certificate
+  copy:
+    src: "{{ item.cert }}"
+    dest: /usr/share/ca-certificates/{{ domainName }}.last.crt
+    remote_src: yes
+  become: yes
+  with_items: "{{ self_signed_certs }}"
+  tags: [ssl]
+
+- name: Reconfigure CA certificates
+  command: dpkg-reconfigure ca-certificates
+  become: yes
+  tags: [ssl]

@@ -1,0 +1,4 @@
+---
+- name: reload nginx
+  command: /etc/init.d/nginx reload
+  become: yes

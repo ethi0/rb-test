@@ -2,6 +2,26 @@ Usage (localhost only):
 
 ```ansible-playbook init.yml -K```
 
+Teardown (remove everything):
+
+```ansible-playbook teardown.yml -K```
+
+Run only specific parts using tags:
+
+```
+ansible-playbook init.yml -K --tags ssl
+ansible-playbook init.yml -K --tags docker
+ansible-playbook init.yml -K --tags nginx
+```
+
+Override defaults without interactive prompts (useful for CI/CD):
+
+```
+ansible-playbook init.yml -K -e domainName=myapp.local -e projectName=myapp -e containerName=web-myapp
+```
+
+Default variable values are in `group_vars/all.yml`.
+
 Tools used:
 1. Ansible.
 2. Docker-compose.
@@ -31,9 +51,78 @@ Features of my task implementation are:
 
     - container's IPAddresses and names is not hardcoded to make config more flexible. You can create a lot of stacks with different containers
 
+    - Ansible Roles structure (ssl, docker, nginx) for modularity
+
+    - teardown playbook for clean removal of the whole stack
+
+    - healthcheck after deploy to verify the app is accessible
+
+    - DH parameters generation (2048 bit) with `creates` guard for idempotency
+
+    - per-domain Nginx access and error logs
+
+    - rate limiting (limit_req_zone) in Nginx
+
+    - tags for selective playbook execution
+
+    - group_vars defaults so playbook can run non-interactively in CI/CD
+
+    - Molecule tests for automated role verification
+
 I'm sorry, but I cannot use "systemctl" or "service" utilities on my laptop, so I couldn't use this, for example:
 ```
   - name: Reload nginx
     service:
       name: nginx
       state: reloaded
+```
+
+## Project structure
+
+```
+.
+├── init.yml                  # Main deployment playbook
+├── teardown.yml              # Removal / cleanup playbook
+├── requirements.yml          # Ansible Galaxy dependencies
+├── group_vars/
+│   └── all.yml               # Default variables
+├── roles/
+│   ├── ssl/
+│   │   ├── defaults/main.yml
+│   │   └── tasks/main.yml
+│   ├── docker/
+│   │   ├── defaults/main.yml
+│   │   ├── tasks/main.yml
+│   │   └── templates/docker-compose.j2
+│   └── nginx/
+│       ├── defaults/main.yml
+│       ├── handlers/main.yml
+│       ├── tasks/main.yml
+│       └── templates/site.conf.j2
+├── molecule/
+│   └── default/
+│       ├── molecule.yml
+│       ├── converge.yml
+│       └── verify.yml
+├── templates/                # (legacy, kept for reference)
+│   ├── docker-compose/
+│   │   └── docker-compose.j2
+│   └── nginx/
+│       └── site.conf
+├── plan.txt
+└── readme.md
+```
+
+## Testing with Molecule
+
+Install Molecule and the Docker driver:
+
+```
+pip install molecule molecule-docker
+```
+
+Run tests:
+
+```
+molecule test
+```

@@ -1,0 +1,21 @@
+---
+# Default variables for all playbooks.
+# Override via extra-vars (-e), inventory, or vars_prompt at runtime.
+
+domainName: app.local
+projectName: test
+containerName: web-test
+
+# Nginx
+nginx_log_dir: /var/log/nginx
+nginx_rate_limit_zone: "zone=req_limit:10m rate=10r/s"
+nginx_rate_limit_burst: 20
+
+# SSL
+ssl_key_bits: 4096
+ssl_cert_days: 365
+ssl_dhparam_bits: 2048
+
+# Healthcheck
+healthcheck_retries: 12
+healthcheck_delay: 5

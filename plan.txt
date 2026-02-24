@@ -2,9 +2,18 @@
 2. Build image.
 3. Run docker-compose.
 4. Prepare self-signed cert with the actual dateTime.
-5. Create a symlink to the actual certificate.
-6. Install nginx.
-7. Configure nginx from template (with the actual symlink of the certificate)
-8. Configure /etc/hosts.
-9. Allow to use self-signed certs.
-9. Cleanup.
+5. Generate Diffie-Hellman parameters (if not already present).
+6. Create a symlink to the actual certificate.
+7. Install nginx.
+8. Configure nginx from template (with the actual symlink of the certificate, per-domain logging, rate limiting).
+9. Configure /etc/hosts.
+10. Allow to use self-signed certs.
+11. Healthcheck: verify HTTPS endpoint responds with 200.
+12. Cleanup.
+
+Teardown (teardown.yml):
+1. Remove nginx config and reload.
+2. Stop and remove Docker container and network.
+3. Remove SSL certificate symlinks and trusted CA copy.
+4. Remove domain from /etc/hosts.
+5. Remove domain log files.

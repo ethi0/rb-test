@@ -1,0 +1,7 @@
+version: '2'
+services:
+  rb-web-app:
+    build:
+      context: linux_tweet_app
+      dockerfile: Dockerfile
+    container_name: {{ containerName }}

@@ -1,0 +1,40 @@
+---
+- name: Clone application repository
+  git:
+    repo: https://github.com/dockersamples/linux_tweet_app.git
+    dest: "{{ playbook_dir }}/linux_tweet_app"
+    clone: yes
+    update: yes
+  tags: [docker]
+
+- name: Create docker-compose.yml from template
+  template:
+    src: docker-compose.j2
+    dest: "{{ playbook_dir }}/docker-compose-{{ containerName }}.yml"
+  tags: [docker]
+
+- name: Start application with docker-compose
+  community.docker.docker_compose:
+    project_src: "{{ playbook_dir }}"
+    build: no
+    files: "docker-compose-{{ containerName }}.yml"
+    project_name: "{{ projectName }}"
+  register: output
+  tags: [docker]
+
+- name: Get container information
+  docker_container_info:
+    name: "{{ containerName }}"
+  register: container_info
+  tags: [docker]
+
+- name: Show container IP address
+  debug:
+    var: container_info.container.NetworkSettings.Networks['{{ projectName }}_default'].IPAddress
+  tags: [docker]
+
+- name: Cleanup cloned repository
+  file:
+    path: "{{ playbook_dir }}/linux_tweet_app"
+    state: absent
+  tags: [docker]

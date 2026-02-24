@@ -1,0 +1,49 @@
+# Rate limiting zone
+limit_req_zone $binary_remote_addr {{ nginx_rate_limit_zone }};
+
+server {
+    listen 443 ssl;
+    server_name {{ domainName }};
+
+    # Logging per domain
+    access_log {{ nginx_log_dir }}/{{ domainName }}.access.log;
+    error_log  {{ nginx_log_dir }}/{{ domainName }}.error.log;
+
+    location / {
+        proxy_pass http://{{ container_info.container.NetworkSettings.Networks[projectName + '_default'].IPAddress }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Rate limiting
+        limit_req zone=req_limit burst={{ nginx_rate_limit_burst }} nodelay;
+    }
+
+    # SSL
+    ssl_certificate     /etc/ssl/live/{{ domainName }}/server.crt;
+    ssl_certificate_key /etc/ssl/live/{{ domainName }}/server.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+    ssl_ciphers "EECDH+AESGCM:EDH+AESGCM:AES256+EECDH:AES256+EDH";
+    ssl_ecdh_curve secp384r1;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_tickets off;
+    ssl_stapling on;
+    ssl_stapling_verify on;
+    resolver 8.8.8.8 8.8.4.4 valid=300s;
+    resolver_timeout 5s;
+
+    # Security headers
+    add_header Strict-Transport-Security "max-age=63072000; includeSubdomains" always;
+    add_header X-Frame-Options DENY always;
+    add_header X-Content-Type-Options nosniff always;
+
+    ssl_dhparam /etc/nginx/dhparam.pem;
+}
+
+server {
+    listen 80;
+    server_name {{ domainName }};
+    return 301 https://$host$request_uri;
+}
