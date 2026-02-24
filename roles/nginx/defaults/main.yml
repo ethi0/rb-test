@@ -1,0 +1,6 @@
+---
+nginx_log_dir: /var/log/nginx
+nginx_rate_limit_zone: "zone=req_limit:10m rate=10r/s"
+nginx_rate_limit_burst: 20
+healthcheck_retries: 12
+healthcheck_delay: 5

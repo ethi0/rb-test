@@ -1,0 +1,59 @@
+---
+# Molecule verify playbook — asserts expected state after converge
+- name: Verify
+  hosts: all
+  vars:
+    domainName: app.local
+  tasks:
+    - name: Check that live certificate symlink exists
+      stat:
+        path: /etc/ssl/live/{{ domainName }}/server.crt
+      register: cert_link
+    - name: Assert certificate symlink is present
+      assert:
+        that:
+          - cert_link.stat.exists
+          - cert_link.stat.islnk
+        fail_msg: "Certificate symlink not found at /etc/ssl/live/{{ domainName }}/server.crt"
+
+    - name: Check that live key symlink exists
+      stat:
+        path: /etc/ssl/live/{{ domainName }}/server.key
+      register: key_link
+    - name: Assert key symlink is present
+      assert:
+        that:
+          - key_link.stat.exists
+          - key_link.stat.islnk
+        fail_msg: "Key symlink not found at /etc/ssl/live/{{ domainName }}/server.key"
+
+    - name: Check that dhparam file was generated
+      stat:
+        path: /etc/nginx/dhparam.pem
+      register: dhparam
+    - name: Assert dhparam exists
+      assert:
+        that:
+          - dhparam.stat.exists
+          - dhparam.stat.size > 0
+        fail_msg: "DH parameters file not generated"
+
+    - name: Check certificate validity with openssl
+      command: openssl x509 -in /etc/ssl/live/{{ domainName }}/server.crt -noout -subject
+      register: cert_subject
+      changed_when: false
+    - name: Assert certificate CN matches domain
+      assert:
+        that:
+          - "domainName in cert_subject.stdout"
+        fail_msg: "Certificate CN does not contain {{ domainName }}"
+
+    - name: Check that trusted CA copy exists
+      stat:
+        path: /usr/share/ca-certificates/{{ domainName }}.last.crt
+      register: ca_copy
+    - name: Assert CA copy is present
+      assert:
+        that:
+          - ca_copy.stat.exists
+        fail_msg: "Trusted CA copy not found"

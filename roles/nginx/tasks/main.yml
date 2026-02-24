@@ -1,0 +1,65 @@
+---
+- name: Update apt cache
+  apt:
+    update_cache: yes
+  become: yes
+  tags: [nginx]
+
+- name: Install nginx and ca-certificates
+  apt:
+    name:
+      - nginx
+      - ca-certificates
+    state: present
+  become: yes
+  tags: [nginx]
+
+- name: Ensure domain log directory exists
+  file:
+    path: "{{ nginx_log_dir }}"
+    state: directory
+    mode: "0755"
+  become: yes
+  tags: [nginx]
+
+- name: Deploy nginx site configuration from template
+  template:
+    src: site.conf.j2
+    dest: /etc/nginx/sites-available/{{ domainName }}.conf
+  become: yes
+  notify: reload nginx
+  tags: [nginx]
+
+- name: Enable nginx site via symlink
+  file:
+    src: /etc/nginx/sites-available/{{ domainName }}.conf
+    dest: /etc/nginx/sites-enabled/{{ domainName }}.conf
+    state: link
+    force: yes
+  become: yes
+  notify: reload nginx
+  tags: [nginx]
+
+- name: Add domain to /etc/hosts
+  lineinfile:
+    path: /etc/hosts
+    state: present
+    line: "127.0.0.1 {{ domainName }}"
+  become: yes
+  tags: [nginx]
+
+- name: Reload nginx
+  command: /etc/init.d/nginx reload
+  become: yes
+  tags: [nginx]
+
+- name: "Healthcheck: wait for HTTPS to respond"
+  uri:
+    url: "https://{{ domainName }}"
+    validate_certs: no
+    status_code: 200
+  register: healthcheck_result
+  retries: "{{ healthcheck_retries }}"
+  delay: "{{ healthcheck_delay }}"
+  until: healthcheck_result.status == 200
+  tags: [nginx, healthcheck]
